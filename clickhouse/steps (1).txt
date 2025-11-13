@@ -1,0 +1,50 @@
+docker exec -it 531 /bin/bash
+
+su postgres
+psql
+
+CREATE DATABASE employees;
+CREATE SCHEMA employees;
+
+apt update
+apt install wget
+
+wget https://raw.githubusercontent.com/neondatabase/postgres-sample-dbs/main/employees.sql.gz
+
+pg_restore -d postgresql://postgres:postgres@localhost/employees -Fc employees.sql.gz -c -v --no-owner --no-privileges
+
+psql -U postgres -W -p 15432 -h localhost -d employees
+
+
+CREATE DATABASE postgres_src;
+
+CREATE OR REPLACE TABLE postgres_src.employee (
+    id Int64,
+    birth_date Date,
+    first_name String,
+    last_name String,
+    gender String,
+    hire_date Date
+)
+ENGINE = PostgreSQL('localhost:15432', 'employees', 'employee', 'postgres', 'postgres', 'employees');
+
+
+CREATE OR REPLACE TABLE postgres_src.ch_employee (
+    id Int64,
+    birth_date Date,
+    first_name String,
+    last_name String,
+    gender String,
+    hire_date Date
+)
+ENGINE = MergeTree()
+ORDER BY id;
+
+
+SELECT * FROM postgres_src.employee LIMIT 5;
+
+SELECT * FROM postgres_src.ch_employee LIMIT 5;
+
+INSERT INTO postgres_src.ch_employee SELECT * FROM postgres_src.employee;
+
+INSERT INTO postgres_src.employee VALUES (999999, '1988-01-01', 'aaaa', 'bbbb', 'M', '2022-02-14');

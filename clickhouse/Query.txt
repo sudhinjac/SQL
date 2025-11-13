@@ -1,0 +1,77 @@
+SELECT min(timestamp) AS min_ts, max(timestamp) AS max_ts, count() AS rows
+FROM telemetry;
+
+SELECT *
+FROM telemetry
+WHERE timestamp BETWEEN toDateTime('2025-01-01 00:00:00') AND toDateTime('2025-01-01 04:00:00')
+  AND cpu_usage >= 90
+ORDER BY timestamp DESC
+LIMIT 200;
+
+
+SELECT device_id, countIf(cpu_usage >= 90) AS hot_samples
+FROM telemetry
+GROUP BY device_id
+ORDER BY hot_samples DESC
+LIMIT 20;
+
+INSERT INTO telemetry
+SELECT
+    now() - number * 60 AS timestamp,
+    concat('router-', toString(1 + rand() % 50)) AS device_id,
+    arrayElement(['eth0','eth1','xe-0/0/0','xe-0/0/1'], (rand() % 4) + 1) AS interface,
+    rand() % 100 AS cpu_usage,
+    rand() % 100 AS mem_usage,
+    rand() % 5   AS packet_loss,
+    rand() % 200 AS latency_ms,
+    arrayElement(['up','down','flap'], (rand() % 3) + 1) AS bgp_state
+FROM numbers(1000);
+
+
+SELECT max(timestamp) FROM telemetry;
+
+WITH ( now() - (SELECT max(timestamp) FROM telemetry) ) AS delta
+INSERT INTO telemetry
+SELECT
+    timestamp + delta AS timestamp,
+    device_id,
+    interface,
+    cpu_usage,
+    mem_usage,
+    packet_loss,
+    latency_ms,
+    bgp_state
+FROM telemetry;
+
+
+SELECT timestamp, device_id, interface, cpu_usage
+FROM telemetry
+WHERE cpu_usage >= 95
+ORDER BY cpu_usage DESC
+LIMIT 200;
+
+
+
+WITH base AS (
+  SELECT device_id, quantile(0.95)(latency_ms) AS p95_lat
+  FROM telemetry
+  GROUP BY device_id
+)
+SELECT t.timestamp, t.device_id, t.interface, t.latency_ms, b.p95_lat
+FROM telemetry t
+JOIN base b USING (device_id)
+WHERE t.latency_ms > b.p95_lat
+ORDER BY t.latency_ms - b.p95_lat DESC
+LIMIT 200;
+
+WITH base AS (
+  SELECT device_id, quantile(0.95)(latency_ms) AS p95_lat
+  FROM telemetry
+  GROUP BY device_id
+)
+SELECT t.timestamp, t.device_id, t.interface, t.latency_ms, b.p95_lat
+FROM telemetry t
+JOIN base b USING (device_id)
+WHERE t.latency_ms > b.p95_lat
+ORDER BY t.latency_ms - b.p95_lat DESC
+LIMIT 200;
