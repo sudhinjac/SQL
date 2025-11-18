@@ -75,3 +75,20 @@ JOIN base b USING (device_id)
 WHERE t.latency_ms > b.p95_lat
 ORDER BY t.latency_ms - b.p95_lat DESC
 LIMIT 200;
+
+
+ clickhouse-client --user default --password Sudhin12 --port 9000
+-q "SELECT count() FROM net.bgp_events"
+
+ while true; do     clickhouse-client       --user default       --password Sudhin12       -q "SELECT * FROM net.bgp_events ORDER BY ts DESC LIMIT 1";     sleep
+
+1; done
+
+
+while true; do
+    clickhouse-client \
+      --user default \
+      --password Sudhin12 \
+      -q "SELECT now() AS t, count() AS rows FROM net.bgp_events";
+    sleep 1;
+done
